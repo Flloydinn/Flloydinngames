@@ -1,6 +1,26 @@
 {
   "posts": [
     {
+      "slug": "corrida-das-blogueiras-tera-prova-externa-historica-na-8-tem",
+      "title": "Corrida das Blogueiras terá prova externa histórica na 8ª temporada",
+      "excerpt": "Reality show da internet vai deixar os estúdios pela segunda vez em sua trajetória na 8ª temporada, resgatando dinâmica marcante do programa.",
+      "dateISO": "2026-11-28",
+      "readMin": 2,
+      "views": 0,
+      "category": "Cultura geek",
+      "tags": [
+        "Corrida das Blogueiras",
+        "Reality Show",
+        "Cultura Pop",
+        "Internet"
+      ],
+      "game": "Corrida das Blogueiras",
+      "platform": "Vários",
+      "author": "Flloydinn",
+      "cover": "assets/blog/corrida-das-blogueiras-tera-prova-externa-historica-na-8-tem.png",
+      "file": "corrida-das-blogueiras-tera-prova-externa-historica-na-8-tem.md"
+    },
+    {
       "slug": "como-funciona-o-site-do-flloydinn",
       "title": "Como funciona o site do Flloydinn por dentro",
       "excerpt": "Um site estático, instalável e sem login: veja como as páginas, os dados, o modo offline e os arquivos para IA são organizados.",

@@ -73,6 +73,7 @@ Fatos rápidos: idioma pt-BR; horários sempre em horário de Brasília (UTC−3
 - Wallpaper Animado — R$ 14,90 — digitais (digital) — 1 vídeo loop em 4K para desktop (download digital)
 
 ## Artigos do blog (posts/index.json)
+- [Corrida das Blogueiras terá prova externa histórica na 8ª temporada](https://flloydinn.netlify.app/post.html?slug=corrida-das-blogueiras-tera-prova-externa-historica-na-8-tem) — 2026-11-28 — Cultura geek — Corrida das Blogueiras: Reality show da internet vai deixar os estúdios pela segunda vez em sua trajetória na 8ª temporada, resgatando dinâmica marcante do programa.
 - [Como funciona o site do Flloydinn por dentro](https://flloydinn.netlify.app/post.html?slug=como-funciona-o-site-do-flloydinn) — 2026-11-26 — Bastidores — Site Flloydinn: Um site estático, instalável e sem login: veja como as páginas, os dados, o modo offline e os arquivos para IA são organizados.
 - [Arcade Flloydinn: os 5 jogos 3D que rodam no navegador](https://flloydinn.netlify.app/post.html?slug=arcade-flloydinn-os-5-jogos-3d) — 2026-11-25 — Arcade — Arcade Flloydinn: Space Courier, Neon Runner, Desert Drifter, Galaxy MiniGolf e Wildlands Online: grátis, sem login, com recordes e 12 conquistas locais.
 - [TV 24/7 do Flloydinn: como o canal fica no ar o dia todo](https://flloydinn.netlify.app/post.html?slug=tv-24-7-como-funciona) — 2026-11-24 — Bastidores — TV 24/7: A TV do site é uma programação calculada pelo relógio, com os vídeos do canal e o player carregado só quando necessário.
