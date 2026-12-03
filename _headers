@@ -55,6 +55,10 @@
   Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
 
+# Páginas estáticas por post (meta tags para WhatsApp/X/Discord): sempre frescas
+/p/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Markdown bruto dos posts: o conteúdo indexável é post.html?slug=... (evita conteúdo duplicado)
 /posts/*
   X-Robots-Tag: noindex

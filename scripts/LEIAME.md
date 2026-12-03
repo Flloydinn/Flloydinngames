@@ -72,6 +72,20 @@ node scripts/gerar-post-semanal.mjs             # gera, grava, roda o GEO e vali
   Precisa do `sharp`: `cd scripts && npm ci` (o `package.json` fica em `scripts/` para o Netlify não instalar nem publicar
   `node_modules`). `node scripts/gerar-post-semanal.mjs --gerar-capas-faltantes` cria a capa dos posts que ainda usam a
   imagem padrão (com `--dry-run` só lista). Teste manual: `node scripts/gerar-capa-post.mjs <slug> "Título" "Categoria" "27 nov 2026"`.
+- **Links internos:** `scripts/links-internos.mjs` escolhe até 5 posts anteriores relacionados (tags, `game`, palavras do
+  título/resumo) e o prompt pede 1 ou 2 links `[âncora](/post.html?slug=...)` só quando houver relação real. O texto só
+  passa se os links forem no máximo 2, internos e para slugs que existem em `posts/index.json`.
+- **"Em resumo" e FAQ:** o Gemini devolve também `resumo` (2 a 3 frases) e `faq` (2 a 3 perguntas). O `.md` ganha `## Em resumo`
+  (logo após o título) e `## Perguntas frequentes`; o `faq` também vai em `posts/index.json` e vira JSON-LD `FAQPage`
+  (no `post.html` e na página estática), além do `BlogPosting` que já existia.
+- **Páginas estáticas por post:** `scripts/gerar-html-posts.mjs` cria `p/<slug>/index.html` (URL `/p/<slug>/`), com `<title>`,
+  description, Open Graph, Twitter Card, JSON-LD e o texto do artigo já no HTML, para WhatsApp, X e Discord (que não executam
+  JavaScript). Quem abre no navegador é redirecionado para `post.html?slug=...`. O `canonical` aponta para `post.html`;
+  o `og:url` é a página estática (é ela que as redes compartilham). O caminho `p/` não conflita com `blog.html` nem com
+  `posts/` (que tem `X-Robots-Tag: noindex`). O botão Compartilhar do `post.html` já usa esse link.
+  - `node scripts/gerar-html-posts.mjs` gera/atualiza todas; `--check` só confere. Também: `node scripts/gerar-post-semanal.mjs --gerar-html-posts` (com `--dry-run` só lista).
+  - `validar-dados.mjs` falha se alguma página estiver ausente ou desatualizada em relação ao `.md`/índice; a auditoria confere as meta tags no ar.
+  - Se a página falhar ao ser gerada, o post inteiro é desfeito (md, índice, capa e página).
 - **Trava de 1 post por dia:** se já existe post com a data de hoje (Brasília), o script encerra com código 0. `--force` ignora; `--dry-run` não é afetado.
 - **Workflow:** `.github/workflows/post-semanal.yml` roda todos os dias às 12:00 UTC (09:00 em Brasília) e faz commit
   direto na `master` só se houver mudança (com `git pull --rebase` antes do push). Também pode ser disparado à mão.

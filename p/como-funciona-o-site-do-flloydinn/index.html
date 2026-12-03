@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>Como funciona o site do Flloydinn por dentro — Blog Flloydinn</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Um site estático, instalável e sem login: veja como as páginas, os dados, o modo offline e os arquivos para IA são organizados.">
+  <link rel="canonical" href="https://flloydinn.netlify.app/post.html?slug=como-funciona-o-site-do-flloydinn">
+  <meta property="og:site_name" content="Flloydinn">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Como funciona o site do Flloydinn por dentro — Blog Flloydinn">
+  <meta property="og:description" content="Um site estático, instalável e sem login: veja como as páginas, os dados, o modo offline e os arquivos para IA são organizados.">
+  <meta property="og:url" content="https://flloydinn.netlify.app/p/como-funciona-o-site-do-flloydinn/">
+  <meta property="og:image" content="https://flloydinn.netlify.app/assets/blog/como-funciona-o-site-do-flloydinn.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Capa: Como funciona o site do Flloydinn por dentro">
+  <meta property="article:published_time" content="2026-11-26">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Como funciona o site do Flloydinn por dentro — Blog Flloydinn">
+  <meta name="twitter:description" content="Um site estático, instalável e sem login: veja como as páginas, os dados, o modo offline e os arquivos para IA são organizados.">
+  <meta name="twitter:image" content="https://flloydinn.netlify.app/assets/blog/como-funciona-o-site-do-flloydinn.png">
+  <meta name="twitter:image:alt" content="Capa: Como funciona o site do Flloydinn por dentro">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script type="application/ld+json" id="ld-post">{"@context":"https://schema.org","@type":"BlogPosting","@id":"https://flloydinn.netlify.app/post.html?slug=como-funciona-o-site-do-flloydinn#article","mainEntityOfPage":"https://flloydinn.netlify.app/post.html?slug=como-funciona-o-site-do-flloydinn","url":"https://flloydinn.netlify.app/post.html?slug=como-funciona-o-site-do-flloydinn","headline":"Como funciona o site do Flloydinn por dentro","description":"Um site estático, instalável e sem login: veja como as páginas, os dados, o modo offline e os arquivos para IA são organizados.","image":["https://flloydinn.netlify.app/assets/blog/como-funciona-o-site-do-flloydinn.png"],"datePublished":"2026-11-26","inLanguage":"pt-BR","author":{"@type":"Person","name":"Flloydinn"},"publisher":{"@type":"Organization","@id":"https://flloydinn.netlify.app/#org","name":"Flloydinn","logo":{"@type":"ImageObject","url":"https://flloydinn.netlify.app/assets/apple-touch-icon.png"}},"isPartOf":{"@type":"Blog","@id":"https://flloydinn.netlify.app/blog.html#blog","name":"Blog Flloydinn"},"keywords":"Site, PWA, Bastidores","articleSection":"Bastidores","about":{"@type":"VideoGame","name":"Site Flloydinn"}}</script>
+  <style>
+    body{margin:0;background:#0b0b0c;color:#f2f2f2;font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+    main{max-width:720px;margin:0 auto;padding:1.5rem 1rem 3rem}
+    a{color:#ff5a5a}
+    h1{font-size:2rem;line-height:1.2;margin:.4rem 0}
+    h2{margin-top:2rem;border-left:4px solid #8f0000;padding-left:.6rem}
+    img.capa{width:100%;height:auto;border-radius:.6rem;border:1px solid #222}
+    .meta{color:#aaa;font-size:.9rem}
+    .ler{display:inline-block;margin:1rem 0;padding:.6rem 1rem;background:#8f0000;color:#fff;border-radius:.4rem;text-decoration:none;font-weight:700}
+    blockquote{margin:1rem 0;padding:.2rem 1rem;border-left:3px solid #444;color:#ccc}
+  </style>
+  <script>location.replace("/post.html?slug=como-funciona-o-site-do-flloydinn")</script>
+</head>
+<body>
+  <main>
+    <p class="meta"><a href="https://flloydinn.netlify.app/blog.html">Blog Flloydinn</a> · Bastidores · 26 de novembro de 2026 · 3 min de leitura</p>
+    <h1>Como funciona o site do Flloydinn por dentro</h1>
+    <p class="meta">Um site estático, instalável e sem login: veja como as páginas, os dados, o modo offline e os arquivos para IA são organizados.</p>
+    <img class="capa" src="https://flloydinn.netlify.app/assets/blog/como-funciona-o-site-do-flloydinn.png" alt="Capa: Como funciona o site do Flloydinn por dentro" width="1200" height="630">
+    <p><a class="ler" href="https://flloydinn.netlify.app/post.html?slug=como-funciona-o-site-do-flloydinn">Ler no site Flloydinn</a></p>
+<p>O site do Flloydinn é o ponto de encontro dos canais <strong>Flloydinn Gameplay</strong> e <strong>Flloydinn Esporte Clube</strong>, e também da TV 24/7, do Arcade com jogos 3D, da agenda, do blog e da loja. Este texto explica, sem rodeios, como ele foi montado.</p>
+<h2>Um site estático, sem login</h2>
+<p>Todas as páginas são arquivos HTML publicados na Netlify. Não existe conta de usuário nem banco de dados: o que muda com o tempo (agenda, produtos, vídeos, artigos) fica em arquivos JSON dentro das pastas <code>data/</code> e <code>posts/</code>. Quando um desses arquivos é atualizado, o site acompanha.</p>
+<h2>O que fica salvo no seu navegador</h2>
+<p>Recordes dos jogos, favoritos, histórico de navegação e conquistas ficam só no seu aparelho, no armazenamento local do navegador. Nada disso é enviado para um servidor. Se o navegador bloquear esse armazenamento (modo privado, por exemplo), o site continua funcionando e guarda os dados apenas enquanto a página estiver aberta.</p>
+<h2>Instalável e com versão offline</h2>
+<p>O site é um PWA: dá para instalá-lo no celular ou no computador. Um service worker guarda uma cópia das páginas já visitadas, então elas ainda abrem sem internet. Vídeo do YouTube, claro, continua precisando de conexão.</p>
+<h2>Feito para ser encontrado</h2>
+<p>Cada página tem título, descrição, Open Graph e dados estruturados (JSON-LD). Também existem os arquivos <code>llms.txt</code> e <code>llms-full.txt</code>, que resumem o site em texto simples para mecanismos de resposta e assistentes de IA. Esses arquivos são gerados por um script a partir dos mesmos dados que alimentam as páginas, para não ficarem desatualizados.</p>
+<h2>Cuidado na rotina de publicação</h2>
+<p>Antes de publicar, um validador confere datas, ids, imagens e a consistência desses arquivos gerados. Um assistente de linha de comando cria posts e eventos já no formato certo.</p>
+<blockquote><p>O site é um projeto em evolução. Quer sugerir um jogo, um recurso ou uma correção? Use o contato.</p></blockquote>
+    <p><a class="ler" href="https://flloydinn.netlify.app/post.html?slug=como-funciona-o-site-do-flloydinn">Abrir a versão completa no site</a></p>
+  </main>
+</body>
+</html>

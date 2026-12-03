@@ -113,6 +113,17 @@ async function checkSeo() {
      const proprias = ix.filter(p => /^assets\/blog\//.test(p.cover || ''));
     for (const p of proprias) { const r = await get('/' + p.cover); r.status === 200 && /^image\/png/.test(r.headers.get('content-type') || '') ? ok('capa', `/${p.cover} → 200 image/png`) : bad('capa', `/${p.cover} → ${r.status} ${r.headers.get('content-type') || ''}`); }
     if (!proprias.length) ok('capa', 'nenhum post com capa própria ainda (usam a imagem padrão)'); }
+  // páginas estáticas por post (p/<slug>/): meta tags de compartilhamento já no HTML, sem JavaScript
+  { let ix = []; try { ix = JSON.parse(await (await get('/posts/index.json')).text()).posts || []; } catch { bad('post estático', 'posts/index.json indisponível'); }
+    for (const p of ix) {
+      const g = 'post estático', url = `/p/${p.slug}/`; const r = await get(url); const html = r.status === 200 ? await r.text() : '';
+      if (r.status !== 200) { bad(g, `${url} → ${r.status}`); continue; }
+      const falta = ['og:title', 'og:description', 'og:image', 'og:url'].filter(k => !attr(html, 'property', k, 'content')).concat(['twitter:card', 'twitter:image'].filter(k => !attr(html, 'name', k, 'content')));
+      const img = attr(html, 'property', 'og:image', 'content');
+      if (falta.length) bad(g, `${url} sem: ${falta.join(', ')}`);
+      else if (!/^https:\/\//.test(img || '')) bad(g, `${url} og:image deve ser URL absoluta (${img})`);
+      else { let ok2 = true; for (const b of [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1])) { try { JSON.parse(b); } catch { ok2 = false; } } ok2 ? ok(g, `${url} → 200, meta tags e JSON-LD válidos`) : bad(g, `${url} com JSON-LD inválido`); }
+    } }
   const rob = await get('/robots.txt');
   if (rob.status === 200) {
     const t = await rob.text(); ok('seo', 'robots.txt 200');
@@ -204,7 +215,7 @@ const pint = (cod, t) => (COR ? `${ESC}[${cod}m${t}${ESC}[0m` : t);
 const verde = t => pint('32', t), vermelho = t => pint('31', t), amarelo = t => pint('33', t), cinza = t => pint('90', t), negrito = t => pint('1', t);
 const SECOES = [
   ['Infraestrutura e Rede', ['status', 'redirects', 'restritos', 'headers', 'cache']],
-  ['SEO e Mídia', ['seo', 'og:image', 'capa']],
+  ['SEO e Mídia', ['seo', 'og:image', 'capa', 'post estático']],
   ['Descoberta e Crawlers', ['robots', 'llms', 'sitemap']],
 ];
 const secaoDe = g => { const base = g.startsWith('seo ') ? 'seo' : g; const s = SECOES.find(([, gs]) => gs.includes(base)); return s ? s[0] : 'Outros'; };

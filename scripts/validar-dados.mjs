@@ -7,6 +7,7 @@ import { readFile, access, open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { gerar } from './gerar-geo.mjs';
+import { gerarHtmlPosts } from './gerar-html-posts.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const EVENT_TYPES = ['live', 'launch', 'tour', 'rec'];
@@ -147,6 +148,9 @@ async function checkPosts(errs) {
       if (p.cover !== `assets/blog/${p.slug}.png`) errs.push(`${at}: capa gerada deve ser assets/blog/${p.slug}.png (veio ${p.cover})`);
       else { const d = await pngSize(p.cover); if (!d) errs.push(`${at}: ${p.cover} não é um PNG válido`); else if (d.w !== 1200 || d.h !== 630) errs.push(`${at}: ${p.cover} deve ter 1200x630 (tem ${d.w}x${d.h})`); }
     }
+    if (p.faq !== undefined) {                                  // FAQ opcional (vira FAQPage em JSON-LD): 2 a 3 perguntas com resposta
+      if (!Array.isArray(p.faq) || p.faq.length < 1 || p.faq.length > 5 || !p.faq.every(x => x && isStr(x.q) && isStr(x.a))) errs.push(`${at}: "faq" deve ser uma lista de 1 a 5 itens { q, a } com textos`);
+    }
     if (!isStr(p.file) || !/^[\w-]+\.md$/.test(p.file)) errs.push(`${at}: "file" deve ser um nome .md simples (veio ${JSON.stringify(p.file)})`);
     else if (!(await exists('posts/' + p.file))) errs.push(`${at}: arquivo não existe no disco: posts/${p.file}`);
   }
@@ -157,6 +161,8 @@ export async function validar() {
   const errs = [];
   await checkAgenda(errs); await checkCanais(errs); await checkNotificacoes(errs); await checkCanal(errs); await checkProdutos(errs); await checkPosts(errs);
   // GEO/AEO: llms.txt, llms-full.txt e JSON-LD (Organization, vídeos, jogos) precisam refletir os dados atuais
+  // páginas estáticas dos posts (p/<slug>/index.html, para crawlers sem JS): precisam existir e estar em dia com o .md e o índice
+  if (!errs.length) { try { const velhas = await gerarHtmlPosts({ write: false }); if (velhas.length) errs.push(`páginas estáticas ausentes ou desatualizadas (${velhas.join(', ')}): rode node scripts/gerar-html-posts.mjs`); } catch (e) { errs.push('gerar-html-posts: ' + e.message); } }
   if (!errs.length) { try { const stale = await gerar({ write: false }); if (stale.length) errs.push(`GEO desatualizado (${stale.join(', ')}): rode node scripts/gerar-geo.mjs`); } catch (e) { errs.push('gerar-geo: ' + e.message); } }
   return errs;
 }

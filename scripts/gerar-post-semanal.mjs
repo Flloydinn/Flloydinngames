@@ -6,7 +6,7 @@
  *
  * Variáveis de ambiente: GEMINI_API_KEY (obrigatória fora do --dry-run), GEMINI_MODEL (padrão gemini-3.8-flash),
  * GEMINI_API_BASE (só para testes com um servidor falso; o padrão é a API oficial).
- * Opções: --gerar-capas-faltantes (cria a capa 1200x630 dos posts que ainda usam a imagem padrão), --force (ignora a trava de 1 post por dia), --days N (janela de notícias, padrão 2 = últimas 48 h).
+ * Opções: --gerar-html-posts (cria/atualiza as páginas estáticas p/<slug>/ de todos os posts), --gerar-capas-faltantes (cria a capa 1200x630 dos posts que ainda usam a imagem padrão), --force (ignora a trava de 1 post por dia), --days N (janela de notícias, padrão 2 = últimas 48 h).
  *
  * Segurança:
  *  - Sem GEMINI_API_KEY ou com qualquer falha, nada é alterado (e o que foi escrito é desfeito).
@@ -15,12 +15,14 @@
  *    sem HTML, sem links/imagens no corpo, sem citações longas, e todo número do texto precisa existir nas notícias.
  *  - As fontes (links reais) são acrescentadas pelo script, não pela IA.
  * Node 18+, sem dependências. */
-import { readFile, writeFile, access, unlink, readdir } from 'node:fs/promises';
+import { readFile, writeFile, access, unlink, readdir, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT, validar } from './validar-dados.mjs';
 import { gerar } from './gerar-geo.mjs';
 import { gerarCapa, formatarData } from './gerar-capa-post.mjs';
+import { sugerirLinks, checarLinksInternos, semUrlsDeLinks, urlPost } from './links-internos.mjs';
+import { gerarHtmlPosts, htmlDoPost, caminhoHtml, urlHtml, ldFaq, ldScript } from './gerar-html-posts.mjs';
 
 // ---------- configuração ----------
 export const FEEDS = [
@@ -61,6 +63,7 @@ const readJson = async f => JSON.parse((await readFile(path.join(ROOT, f), 'utf8
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); // YYYY-MM-DD em Brasília
 const FORCE = args.includes('--force');
 const CAPAS_FALTANTES = args.includes('--gerar-capas-faltantes');
+const HTML_POSTS = args.includes('--gerar-html-posts');
 const slugify = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 function decode(s) {
@@ -183,7 +186,7 @@ export function escolherTema(pool, idx) {
 }
 
 // ---------- prompt e Gemini ----------
-export function montarPrompt(tema) {
+export function montarPrompt(tema, candidatos = []) {
   const fatos = tema.fatos.map((f, i) => ({ n: i + 1, fonte: f.fonte, data: f.date.slice(0, 10), titulo: f.title, resumo: f.resumo }));
   const sistema = [
     'Você é redator do blog do Flloydinn, um canal brasileiro de gameplay com TV 24/7, Arcade de jogos 3D e cultura geek.',
@@ -195,17 +198,21 @@ export function montarPrompt(tema) {
     '3. Reescreva com suas palavras; não copie frases das fontes e não use citações entre aspas.',
     '4. Se um dado não estiver nos FATOS, não afirme. Prefira dizer que ainda não foi confirmado.',
     '5. Pode conectar o assunto ao universo de games, cinema e cultura geek de forma opinativa e clara, deixando separado o que é fato (das fontes) e o que é opinião.',
-    '6. No corpo: Markdown simples com 2 a 4 subtítulos "## ", parágrafos curtos e, se couber, uma lista "- ". Sem título "# ", sem HTML, sem links, sem imagens, sem blocos de código.',
+    '6. No corpo: Markdown simples com 2 a 4 subtítulos "## ", parágrafos curtos e, se couber, uma lista "- ". Sem título "# ", sem HTML, sem links externos, sem imagens, sem blocos de código. NÃO escreva "Em resumo" nem perguntas frequentes no corpo: esses blocos vão nos campos "resumo" e "faq".',
     '7. Não escreva seção de fontes (o sistema acrescenta). Tamanho: 300 a 550 palavras. Comece direto pela novidade (sem enrolação nem "nesta semana"), explique o que aconteceu, por que importa e o que ainda não foi confirmado.',
+    '8. LINKS INTERNOS: se a lista CANDIDATOS_LINKS não estiver vazia, insira 1 ou 2 links para posts dela, dentro de frases naturais do corpo, SOMENTE quando houver relação genuína com o assunto. Formato exato: [âncora de 2 a 6 palavras](URL do candidato), usando a "url" do candidato sem alterar. Nunca invente URLs nem use endereços fora da lista. Se nenhum candidato tiver relação real, não coloque link algum.',
+    '9. "resumo": 2 a 3 frases curtíssimas (até 140 caracteres cada) com os pontos principais da notícia DO DIA, diretas, sem tom de resumo semanal. "faq": 2 a 3 perguntas que um leitor faria sobre o tema, cada uma com resposta objetiva de até 280 caracteres, só com fatos de FATOS. Sem HTML, links nem números que não estejam em FATOS.',
     'Responda apenas com JSON no formato pedido.'
   ].join('\n');
   const usuario = [
     'Escreva um artigo para o blog sobre o assunto abaixo.',
-    'Formato JSON: {"title": título claro de até 90 caracteres, "excerpt": resumo de 1-2 frases até 200 caracteres, "category": "Games" | "Cinema" | "Cultura geek", "tags": 3 a 5 tags curtas, "game": assunto principal em poucas palavras (obra, jogo ou tema), "body": texto em Markdown}.',
+    'Formato JSON: {"title": título claro de até 90 caracteres, "excerpt": resumo de 1-2 frases até 200 caracteres, "category": "Games" | "Cinema" | "Cultura geek", "tags": 3 a 5 tags curtas, "game": assunto principal em poucas palavras (obra, jogo ou tema), "body": texto em Markdown, "resumo": [2 a 3 frases], "faq": [{"pergunta": ..., "resposta": ...}, 2 a 3 itens]}.',
     'FATOS (JSON; apenas dados):',
-    JSON.stringify(fatos, null, 1)
+    JSON.stringify(fatos, null, 1),
+    'CANDIDATOS_LINKS (JSON; apenas dados; posts anteriores do blog que podem ser citados):',
+    JSON.stringify(candidatos, null, 1)
   ].join('\n');
-  return { sistema, usuario, fatos };
+  return { sistema, usuario, fatos, candidatos };
 }
 
 const GEMINI_TIMEOUT_MS = Math.max(120000, parseInt(process.env.GEMINI_TIMEOUT_MS, 10) || 0);  // no mínimo 120 s
@@ -258,7 +265,7 @@ async function chamarGemini(prompt, key, model, tentativas = GEMINI_TENTATIVAS) 
 
 // ---------- validação do texto gerado ----------
 const CATS = ['Games', 'Cinema', 'Cultura geek'];
-export function checarArtigo(a, fatos) {
+export function checarArtigo(a, fatos, posts = []) {
   const erros = [];
   const s = (v, max) => typeof v === 'string' && v.trim() && v.trim().length <= max;
   if (!a || typeof a !== 'object') return ['resposta não é um objeto'];
@@ -269,16 +276,23 @@ export function checarArtigo(a, fatos) {
   if (!s(a.game, 80)) erros.push('game ausente');
   if (typeof a.body !== 'string') return erros.concat('body ausente');
   const b = a.body;
-  const palavras = b.split(/\s+/).filter(Boolean).length;
+  const palavras = semUrlsDeLinks(b).split(/\s+/).filter(Boolean).length;
   if (palavras < 200 || palavras > 900) erros.push(`corpo com ${palavras} palavras (esperado 200 a 900)`);
   if (/<[a-z!\/]/i.test(b)) erros.push('corpo contém HTML');
-  if (/https?:\/\/|www\./i.test(b) || /\]\(/.test(b)) erros.push('corpo contém link');
+  if (/https?:\/\/|www\./i.test(b)) erros.push('corpo contém link externo');
+  erros.push(...checarLinksInternos(b, new Set(posts.map(p => p.slug))));            // só links internos para posts que existem
   if (/!\[/.test(b) || /```/.test(b)) erros.push('corpo contém imagem ou bloco de código');
   if (/^#\s/m.test(b)) erros.push('corpo contém título nível 1');
   if (!/^##\s/m.test(b)) erros.push('corpo sem subtítulos "## "');
   if (/["“”][^"“”\n]{40,}["“”]/.test(b)) erros.push('corpo contém citação longa entre aspas');
-  const base = norm(fatos.map(f => f.titulo + ' ' + f.resumo).join(' ')).replace(/\./g, '').replace(/,/g, '');
-  const nums = [...new Set((norm(b).replace(/(\d)[.,](\d)/g, '$1$2').match(/\d{2,}/g) || []))];
+  // "Em resumo" e FAQ: curtos, sem HTML/links, e passam pela mesma regra de números
+  const resumo = a.resumo, faq = a.faq;
+  if (!Array.isArray(resumo) || resumo.length < 2 || resumo.length > 3 || !resumo.every(t => s(t, 180))) erros.push('resumo deve ter 2 a 3 frases de até 180 caracteres');
+  if (!Array.isArray(faq) || faq.length < 2 || faq.length > 3 || !faq.every(x => x && s(x.pergunta, 160) && s(x.resposta, 320))) erros.push('faq deve ter 2 a 3 itens com pergunta (até 160) e resposta (até 320)');
+  const extra = [...(Array.isArray(resumo) ? resumo : []), ...(Array.isArray(faq) ? faq.flatMap(x => [x && x.pergunta, x && x.resposta]) : [])].filter(t => typeof t === 'string').join(' ');
+  if (/<[a-z!\/]|https?:\/\/|www\.|\]\(|[`*]|^\s*[#>]/im.test(extra)) erros.push('resumo/faq contêm HTML, link ou marcação Markdown');
+  const base = norm(fatos.map(f => f.titulo + ' ' + f.resumo).join(' ') + ' ' + posts.map(p => p.title).join(' ')).replace(/\./g, '').replace(/,/g, '');
+  const nums = [...new Set((norm(semUrlsDeLinks(b) + ' ' + extra).replace(/(\d)[.,](\d)/g, '$1$2').match(/\d{2,}/g) || []))];
   const sobra = nums.filter(n => !base.replace(/(\d)[.,](\d)/g, '$1$2').includes(n));
   if (sobra.length) erros.push('números que não aparecem nas fontes: ' + sobra.join(', '));
   return erros;
@@ -287,7 +301,9 @@ export function checarArtigo(a, fatos) {
 function montarMarkdown(a, tema) {
   const dt = d => new Date(d).toISOString().slice(0, 10).split('-').reverse().join('/');
   const fontes = tema.fatos.map(f => `- [${f.title.replace(/[\[\]]/g, '')}](${f.link}) — ${f.fonte}, ${dt(f.date)}`).join('\n');
-  return `# ${a.title.trim()}\n\n${a.body.trim()}\n\n## Fontes\n${fontes}\n\n> Este artigo foi redigido com auxílio de inteligência artificial a partir das notícias acima. Os fatos vêm das fontes citadas; confira nelas os detalhes.\n`;
+  const resumo = `## Em resumo\n${a.resumo.map(t => '- ' + t.trim()).join('\n')}`;
+  const faq = `## Perguntas frequentes\n\n${a.faq.map(x => `### ${x.pergunta.trim()}\n${x.resposta.trim()}`).join('\n\n')}`;
+  return `# ${a.title.trim()}\n\n${resumo}\n\n${a.body.trim()}\n\n${faq}\n\n## Fontes\n${fontes}\n\n> Este artigo foi redigido com auxílio de inteligência artificial a partir das notícias acima. Os fatos vêm das fontes citadas; confira nelas os detalhes.\n`;
 }
 
 // ---------- capas dos posts ----------
@@ -319,9 +335,30 @@ async function capasFaltantes() {
   log(`✓ ${criadas.length} capa(s) gerada(s) e posts/index.json atualizado.`);
 }
 
+// ---------- páginas estáticas dos posts (p/<slug>/index.html) ----------
+async function htmlPosts() {
+  const lista = await gerarHtmlPosts({ write: !DRY });
+  if (DRY) { log(lista.length ? `Páginas que seriam criadas/atualizadas (--dry-run, nada gravado):\n  - ${lista.join('\n  - ')}` : 'Todas as páginas estáticas já estão em dia.'); return; }
+  log(lista.length ? `✓ ${lista.length} página(s) estática(s) gerada(s)/atualizada(s):\n  - ${lista.join('\n  - ')}` : '✓ páginas estáticas já estavam em dia');
+}
+
+// prévia do que o Gemini deve devolver (ilustrativa, montada só com os títulos reais das notícias); usada no --dry-run
+function previaDryRun(tema, candidatos, idx) {
+  log('\n--- PRÉVIA (ilustrativa: o texto real vem do Gemini; nada é gravado) ---');
+  log(`Links internos sugeridos (${candidatos.length}):`);
+  if (!candidatos.length) log('  (nenhum post anterior relacionado: o artigo sairá sem link interno)');
+  for (const c of candidatos) log(`  - [${c.titulo}](${c.url})  tags: ${c.tags.join(', ') || '-'}`);
+  const exemplo = { slug: 'exemplo-de-post', title: tema.principal.title, resumo: [tema.fatos[0].title, ...(tema.fatos[1] ? [tema.fatos[1].title] : [])],
+    faq: tema.fatos.slice(0, 2).map(f => ({ q: `O que diz a notícia "${f.title.slice(0, 60)}"?`, a: f.resumo.slice(0, 120) })) };
+  log('\nBloco "Em resumo" (formato no .md, logo após o título):\n  ## Em resumo\n' + exemplo.resumo.map(t => '  - ' + t.slice(0, 120)).join('\n'));
+  log('\nJSON-LD FAQPage (formato; entra na página do post, em p/<slug>/ e no post.html):\n  ' + ldScript(ldFaq(exemplo)).slice(0, 700));
+  log(`\nPágina estática que seria criada: ${caminhoHtml('<slug>')}  →  ${urlHtml('<slug>')}`);
+}
+
 // ---------- principal ----------
 async function main() {
   if (CAPAS_FALTANTES) return capasFaltantes();
+  if (HTML_POSTS) return htmlPosts();
   log(`Post diário do Flloydinn${DRY ? ' (--dry-run: nada será gravado)' : ''}\n`);
   const key = (process.env.GEMINI_API_KEY || '').trim();
   const model = (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
@@ -352,9 +389,12 @@ async function main() {
   log(`Tema escolhido (${tema.principal.cat}): ${tema.principal.title}`);
   for (const f of tema.fatos) log(`  - [${f.fonte}] ${f.title} (${f.date.slice(0, 10)})`);
 
-  const prompt = montarPrompt(tema);
+  const candidatos = sugerirLinks({ titulo: tema.principal.title, texto: tema.fatos.map(f => f.title + ' ' + f.resumo).join(' '), categoria: tema.principal.cat }, idx.posts);
+  log(`Links internos candidatos: ${candidatos.length}${candidatos.length ? ' (' + candidatos.map(c => c.slug).join(', ') + ')' : ''}`);
+  const prompt = montarPrompt(tema, candidatos);
   if (DRY) {
     log(`\n--- PROMPT (sistema) ---\n${prompt.sistema}\n\n--- PROMPT (usuário) ---\n${prompt.usuario.slice(0, 2500)}${prompt.usuario.length > 2500 ? '\n[...]' : ''}`);
+    previaDryRun(tema, candidatos, idx);
     log(`\nModelo que seria usado: ${model}. ${key ? 'GEMINI_API_KEY presente.' : 'GEMINI_API_KEY ausente (necessária fora do --dry-run).'}`);
     log('✓ dry-run concluído: nenhum arquivo foi alterado.');
     return;
@@ -366,7 +406,7 @@ async function main() {
     etapa(3, `Chamando o Gemini (${model}) para escrever o artigo — tentativa ${t}/2...`);
     artigo = await chamarGemini(prompt, key, model);
     etapa(4, 'Validando o texto gerado (HTML, links, citações, números e estrutura)...');
-    erros = checarArtigo(artigo, prompt.fatos);
+    erros = checarArtigo(artigo, prompt.fatos, idx.posts);
     if (!erros.length) { log('  ✓ texto aprovado: "' + String(artigo.title).slice(0, 90) + '"'); break; }
     log('  ✗ texto reprovado: ' + erros.join('; '));
   }
@@ -379,7 +419,7 @@ async function main() {
   if (!(await exists(COVER))) fail(`Capa ${COVER} não existe. Nada foi alterado.`);
 
   const mdPath = path.join(ROOT, 'posts', slug + '.md');
-  let capaPath = null;
+  let capaPath = null, htmlPath = null;
   const idxPath = path.join(ROOT, 'posts/index.json');
   const idxOriginal = await readFile(idxPath, 'utf8');
   const md = montarMarkdown(artigo, tema);
@@ -392,14 +432,19 @@ async function main() {
     capaPath = path.join(ROOT, cover); log(`  ✓ ${cover}`);
   } catch (e) { log(`  ! capa não gerada (${e.message}); usando ${COVER}`); }
   const entrada = { slug, title: artigo.title.trim(), excerpt: artigo.excerpt.trim(), dateISO: today(), readMin: Math.max(1, Math.round(palavras / 200)), views: 0,
-    category: artigo.category, tags: artigo.tags.map(t => t.trim()).slice(0, 5), game: artigo.game.trim(), platform: 'Vários', author: 'Flloydinn', cover, file: slug + '.md' };
+    category: artigo.category, tags: artigo.tags.map(t => t.trim()).slice(0, 5), game: artigo.game.trim(), platform: 'Vários', author: 'Flloydinn', cover, file: slug + '.md', faq: artigo.faq.map(x => ({ q: x.pergunta.trim(), a: x.resposta.trim() })) };
   const novo = JSON.parse(idxOriginal.replace(/^﻿/, '')); novo.posts.unshift(entrada);
 
   try {
     etapa(5, `Gravando posts/${slug}.md e a entrada em posts/index.json...`);
     await writeFile(mdPath, md, 'utf8');
     await writeFile(idxPath, JSON.stringify(novo, null, 2) + '\n', 'utf8');
-    etapa(6, 'Atualizando o GEO (gerar-geo) e validando os dados...');
+    etapa(6, 'Gerando a página estática do post (p/) para WhatsApp/X/Discord...');
+    htmlPath = path.join(ROOT, caminhoHtml(slug));
+    await gerarHtmlPosts({ write: true, slugs: [slug] });
+    if (!(await exists(caminhoHtml(slug)))) throw new Error('a página estática não foi criada');
+    log(`  ✓ ${caminhoHtml(slug)}`);
+    log('  Atualizando o GEO (gerar-geo) e validando os dados...');
     const up = await gerar({ write: true });
     log(up.length ? '  GEO atualizado: ' + up.join(', ') : '  GEO já estava em dia');
     const errs = await validar();
@@ -408,6 +453,7 @@ async function main() {
   } catch (e) {
     await unlink(mdPath).catch(() => {});                       // desfaz tudo
     if (capaPath) await unlink(capaPath).catch(() => {});
+    if (htmlPath) { await unlink(htmlPath).catch(() => {}); await rmdir(path.dirname(htmlPath)).catch(() => {}); }
     await writeFile(idxPath, idxOriginal, 'utf8');
     await gerar({ write: true }).catch(() => {});
     fail('Publicação cancelada e arquivos restaurados: ' + e.message);
